@@ -191,48 +191,11 @@
   .mhead-sp{flex:1}
   .mdel:hover{color:var(--danger);border-color:rgba(255,69,58,0.4)}
   .mcols{display:flex;flex:1;min-height:0;overflow:hidden}
-  .mcol{width:33.33%}
+  .mcol{width:50%}
   .mcol+.mcol{border-left:1px solid var(--b)}
   .msub{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-shrink:0}
-  .mlinks{display:flex;flex-direction:column;gap:5px;margin-bottom:18px}
-  .mlinks .ql-a{justify-content:space-between;padding:7px 10px;font-size:12px}
-  .mform{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
-  .mform .ql-in{flex:1;min-width:0}
-  .ditem{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--b);font-size:12px}
-  .ditem.past{opacity:0.4}
-  .dtitle{flex:1;color:var(--t1)}
-  .ddate{color:var(--t3);font-size:11px;white-space:nowrap}
-  .dcount{font-size:11px;font-weight:500;white-space:nowrap;min-width:62px;text-align:right}
   #mNotes{flex:1;width:100%;background:var(--s2);border:1px solid var(--b);border-radius:6px;padding:11px 13px;color:var(--t1);font-size:12.5px;font-family:var(--font);resize:none;line-height:1.75;min-height:0}
   .mempty{font-size:12px;color:var(--t3);padding:6px 0 10px}
-
-  /* Fach- und Prüfungsinfos */
-  .kv{display:grid;grid-template-columns:92px 1fr;gap:5px 10px;font-size:12px;margin-bottom:16px}
-  .kvl{color:var(--t3)}
-  .kvv{color:var(--t1);word-break:break-word}
-  .kvv a{color:var(--accent);text-decoration:none}
-  .kvv.empty{color:var(--t3)}
-  .kvf{display:grid;grid-template-columns:92px 1fr;gap:6px 10px;align-items:center;font-size:12px;margin-bottom:12px}
-  .kvf .ql-in,.kvf .tpsel{width:100%;padding:5px 8px;font-size:12px;height:28px}
-  .kvf2{display:flex;gap:6px}
-  .linkbtn{background:transparent;border:1px solid var(--b);border-radius:4px;color:var(--t2);font-size:11px;cursor:pointer;font-family:var(--font);padding:2px 9px}
-  .linkbtn:hover{color:var(--t1);border-color:var(--bm)}
-  .kv.click{cursor:pointer;border-radius:5px;margin-left:-6px;padding:4px 6px;transition:background 0.15s}
-  .kv.click:hover{background:var(--s2)}
-
-  /* Prüfungsthemen */
-  .mhalf{display:flex;flex-direction:column;min-height:0}
-  .tpbar{display:flex;height:3px;background:var(--s3);border-radius:2px;overflow:hidden;margin-bottom:10px;flex-shrink:0}
-  .tpbar div{height:100%;transition:width 0.4s}
-  .tpitem{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--b);user-select:none}
-  .tpitem.dragover{border-top:2px solid var(--accent)}
-  .tpst{width:12px;height:12px;border-radius:3px;flex-shrink:0;cursor:pointer;border:1.5px solid}
-  .tptitle{flex:1;font-size:12px;color:var(--t1);cursor:pointer;line-height:1.4}
-  .tpmore{font-size:10px;color:var(--t3);cursor:pointer;width:12px;text-align:center}
-  .tpdet{padding:4px 0 8px 20px;border-bottom:1px solid var(--b)}
-  .tpta{width:100%;min-height:74px;background:var(--s2);border:1px solid var(--b);border-radius:5px;padding:7px 9px;color:var(--t1);font-size:12px;font-family:var(--font);line-height:1.6;resize:vertical}
-  .tplg{display:flex;gap:9px;font-size:9px;color:var(--t3)}
-  .tplg i{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:3px;vertical-align:-1px}
 
   /* Lernplan */
   #planView{display:none;flex:1;min-height:0;flex-direction:column}
@@ -380,9 +343,7 @@
     .mcol{width:100%!important;padding:0;overflow:visible;margin-bottom:22px}
     .mcol+.mcol{border-left:none}
     #mNotes{min-height:260px;font-size:16px}
-    .mtitle-in,.mform .ql-in,.kvf .ql-in,.kvf .tpsel{font-size:16px}
-    .mhalf{margin-bottom:22px}
-    .tpta{font-size:15px}
+    .mtitle-in{font-size:16px}
     .pwrap{max-height:70vh}
     .pc{font-size:15px;height:36px}
     .pt th,.pt td{height:36px}
@@ -757,7 +718,6 @@ function renderSynced() {
   syncField($('notepad'), localStorage.getItem('dash_notepad') || '');
   const m = cur();
   if (m && ae && ae.id === 'mNotes') syncField(ae, m.notes);
-  if (m && ae && ae.classList.contains('tpta')) { const t = m.topics.find(t => t.id === ae.dataset.id); if (t) syncField(ae, t.details || ''); }
   refreshModules();
   renderTracker(); trkTitle(); if (m) renderMTime();
   if (curView === 'time' && !(ae && ae.closest && ae.closest('#timeView'))) renderTimeView();
@@ -1080,10 +1040,10 @@ function qlConfirm() {
 }
 
 // ── Module ─────────────────────────────────────────────────────────────────────
-// Jedes Modul: {id, name, color, links:[{label,url}], dates:[{id,title,date,type}], notes, info, exam, topics}
+// Jedes Modul: {id, name, color, notes}. Ältere Felder (links, dates, info, exam, topics) werden nicht
+// mehr angezeigt, bleiben aber gespeichert, damit beim Sync nichts verloren geht.
 // (Aufgaben eines Moduls liegen in der gemeinsamen Liste todos, mit mod = Modul-ID)
 const MCOLORS = ['#0a84ff','#30d158','#ff9f0a','#bf5af2','#ff375f','#64d2ff','#ffd60a','#ac8e68'];
-const DTYPES = {exam:{lbl:'Prüfung',col:'#ff9f0a'}, deadline:{lbl:'Abgabe',col:'#ff453a'}, event:{lbl:'Termin',col:'#0a84ff'}};
 function normMod(m) {
   return {id:String(m.id), name:String(m.name||'Modul'), color:m.color||MCOLORS[0],
     links:Array.isArray(m.links)?m.links:[],
@@ -1094,7 +1054,7 @@ function normMod(m) {
 const escA = s => esc(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 let modules = []; // wird in init() aus dem Browser-Speicher geladen
 let curMod = null, mAdding = false, dragModSrc = null;
-let mLinkAdding = false, mDateAdding = false, mNoteTimer = null;
+let mNoteTimer = null;
 
 const modById = id => modules.find(m => m.id === id);
 const cur = () => modById(curMod);
@@ -1155,7 +1115,7 @@ function route() {
   document.body.classList.toggle('intime', view === 'time');
   document.querySelectorAll('[data-v]').forEach(a => a.classList.toggle('on', a.dataset.v === view));
   if (view === 'cal') loadBigCal();
-  if (changed) { mLinkAdding = false; mDateAdding = false; mInfoEdit = false; tpOpen.clear(); closePMenu(); tEdit = null; hideTip(); }
+  if (changed) { closePMenu(); tEdit = null; hideTip(); }
   renderModRow();
   if (curMod) renderModView();
   if (view === 'plan') renderPlanView();
@@ -1196,34 +1156,13 @@ function renderModView() {
     </div>
     <div class="mcols">
       <div class="col mcol">
-        <div class="scr">
-          <div id="mInfo"></div>
-          <div class="msub"><span class="sec">Links</span></div>
-          <div class="mlinks" id="mLinks"></div>
-          <div class="msub"><span class="sec">Prüfungen & Termine</span></div>
-          <div id="mDates"></div>
+        <div class="msub"><span class="sec">Aufgaben</span><span id="mtCount" style="font-size:9px;color:var(--t3)"></span></div>
+        <div class="tinrow">
+          <input type="text" id="mtIn" class="tin" placeholder="Neue Aufgabe für ${escA(m.name)}" onkeydown="if(event.key==='Enter')mtAdd()">
+          <select id="mtPrio" class="tpsel"><option value="hoch">Hoch</option><option value="mittel" selected>Mittel</option><option value="tief">Tief</option></select>
+          <button class="tadd" onclick="mtAdd()">+</button>
         </div>
-      </div>
-      <div class="col mcol">
-        <div class="mhalf" style="flex:3">
-          <div class="msub"><span class="sec">Prüfungsthemen</span><span id="tpProg" style="font-size:9px;color:var(--t3)"></span></div>
-          <div class="tpbar"><div id="tpBarOk" style="background:#30d158;width:0"></div><div id="tpBarUn" style="background:var(--exam);width:0"></div></div>
-          <div class="tinrow">
-            <input type="text" id="tpIn" class="tin" placeholder="Neues Thema, z.B. Little's Law" onkeydown="if(event.key==='Enter')tpAdd()">
-            <button class="tadd" onclick="tpAdd()">+</button>
-          </div>
-          <div id="tpList" class="scr"></div>
-          <div class="tplg" style="padding:6px 0 12px"><span><i style="background:transparent;border:1.5px solid var(--t3)"></i>offen</span><span><i style="background:var(--exam)"></i>unsicher</span><span><i style="background:#30d158"></i>sitzt</span><span style="margin-left:auto">Kästchen klicken = Status · Thema klicken = Inhalt</span></div>
-        </div>
-        <div class="mhalf" style="flex:2">
-          <div class="msub"><span class="sec">Aufgaben</span><span id="mtCount" style="font-size:9px;color:var(--t3)"></span></div>
-          <div class="tinrow">
-            <input type="text" id="mtIn" class="tin" placeholder="Neue Aufgabe für ${escA(m.name)}" onkeydown="if(event.key==='Enter')mtAdd()">
-            <select id="mtPrio" class="tpsel"><option value="hoch">Hoch</option><option value="mittel" selected>Mittel</option><option value="tief">Tief</option></select>
-            <button class="tadd" onclick="mtAdd()">+</button>
-          </div>
-          <div id="mtScr" class="scr"></div>
-        </div>
+        <div id="mtScr" class="scr"></div>
       </div>
       <div class="col mcol">
         <div class="msub"><span class="sec">Notizen</span><span id="mNoteInd" style="font-size:9px;color:var(--t3)"></span></div>
@@ -1231,110 +1170,7 @@ function renderModView() {
       </div>
     </div>`;
   $('mNotes').value = m.notes;
-  renderMInfo(); renderMLinks(); renderMDates(); renderTopics(); renderMTodos(); renderMTime();
-}
-
-// Fach- und Prüfungsinfos
-let mInfoEdit = false;
-const WTAGE = ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
-const EXART = ['Schriftlich','Mündlich','Projekt / Arbeit','Kombination','Keine Endprüfung'];
-const EXFMT = ['Analog (Papier)','Digital (Laptop)','Digital (Safe Exam Browser)'];
-const opts = (list, v) => '<option value="">—</option>' + list.map(o => `<option${o===v?' selected':''}>${esc(o)}</option>`).join('');
-function renderMInfo() {
-  const m = cur(); if (!m) return; const i = m.info, x = m.exam;
-  let h;
-  if (mInfoEdit) {
-    const f = (id, v, ph, extra='') => `<input id="${id}" class="ql-in" value="${escA(v||'')}" placeholder="${ph}" ${extra}>`;
-    h = `<div class="msub"><span class="sec">Fach</span></div>
-      <div class="kvf">
-        <span class="kvl">Dozent</span>${f('fiDoz', i.dozent, 'Name')}
-        <span class="kvl">E-Mail</span>${f('fiMail', i.email, 'name@zhaw.ch', 'type="email"')}
-        <span class="kvl">Raum</span>${f('fiRaum', i.raum, 'z.B. TS O1.13')}
-        <span class="kvl">Tag / Zeit</span><div class="kvf2"><select id="fiTag" class="tpsel">${opts(WTAGE, i.tag)}</select>${f('fiZeit', i.zeit, '08:00–09:35')}</div>
-        <span class="kvl">ECTS</span>${f('fiEcts', i.ects, 'z.B. 4', 'inputmode="numeric"')}
-      </div>
-      <div class="msub"><span class="sec">Prüfung</span></div>
-      <div class="kvf">
-        <span class="kvl">Art</span><select id="feArt" class="tpsel">${opts(EXART, x.art)}</select>
-        <span class="kvl">Format</span><select id="feFmt" class="tpsel">${opts(EXFMT, x.format)}</select>
-        <span class="kvl">Dauer</span>${f('feDauer', x.dauer, 'Minuten, z.B. 90', 'inputmode="numeric"')}
-        <span class="kvl">Spick</span>${f('feSpick', x.spick, 'z.B. 2 A4-Seiten beidseitig')}
-        <span class="kvl">Hilfsmittel</span>${f('feHilf', x.hilfsmittel, 'z.B. Taschenrechner, Open Book')}
-      </div>
-      <div style="display:flex;gap:6px;margin-bottom:18px"><button class="ql-ok" onclick="mInfoSave()">Speichern</button><button class="ql-cancel" onclick="mInfoEdit=false;renderMInfo()">Abbrechen</button></div>`;
-  } else {
-    const row = (l, v) => `<span class="kvl">${l}</span><span class="kvv${v?'':' empty'}">${v||'—'}</span>`;
-    const zeit = [i.tag, i.zeit].filter(Boolean).map(esc).join(' · ');
-    const mail = i.email ? `<a href="mailto:${escA(i.email)}">${esc(i.email)}</a>` : '';
-    const dauer = x.dauer ? esc(x.dauer) + (/^\d+$/.test(String(x.dauer).trim()) ? ' min' : '') : '';
-    const ects = i.ects ? esc(i.ects) + (/^\d+([.,]\d+)?$/.test(String(i.ects).trim()) ? ' ECTS' : '') : '';
-    const ed = `mInfoEdit=true;renderMInfo();setTimeout(()=>$('fiDoz')?.focus(),30)`;
-    h = `<div class="msub"><span class="sec">Fach</span><button class="linkbtn" onclick="${ed}">✎ Bearbeiten</button></div>
-      <div class="kv click" title="Klicken zum Bearbeiten" onclick="if(!event.target.closest('a')){${ed}}">${row('Dozent', esc(i.dozent||''))}${row('E-Mail', mail)}${row('Raum', esc(i.raum||''))}${row('Tag / Zeit', zeit)}${row('ECTS', ects)}</div>
-      <div class="msub"><span class="sec">Prüfung</span><button class="linkbtn" onclick="${ed}">✎ Bearbeiten</button></div>
-      <div class="kv click" title="Klicken zum Bearbeiten" onclick="${ed}">${row('Art', esc(x.art||''))}${row('Format', esc(x.format||''))}${row('Dauer', dauer)}${row('Spick', esc(x.spick||''))}${row('Hilfsmittel', esc(x.hilfsmittel||''))}</div>`;
-  }
-  $('mInfo').innerHTML = h;
-  if (mInfoEdit) $('mInfo').querySelectorAll('input').forEach(el => el.onkeydown = e => { if (e.key === 'Enter') mInfoSave(); if (e.key === 'Escape') { mInfoEdit = false; renderMInfo(); } });
-}
-function mInfoSave() {
-  const m = cur(); if (!m) return; const v = id => $(id).value.trim();
-  m.info = {dozent:v('fiDoz'), email:v('fiMail'), raum:v('fiRaum'), tag:v('fiTag'), zeit:v('fiZeit'), ects:v('fiEcts')};
-  m.exam = {art:v('feArt'), format:v('feFmt'), dauer:v('feDauer'), spick:v('feSpick'), hilfsmittel:v('feHilf')};
-  mInfoEdit = false; saveModules(); renderMInfo();
-}
-
-// Prüfungsthemen: {id, title, details, status: open|unsure|ok}
-const TPST = {open:{lbl:'offen', bg:'transparent', bd:'var(--t3)'}, unsure:{lbl:'unsicher', bg:'var(--exam)', bd:'var(--exam)'}, ok:{lbl:'sitzt', bg:'#30d158', bd:'#30d158'}};
-const tpOpen = new Set(); let dragTpSrc = null;
-function tpAdd() {
-  const m = cur(), inp = $('tpIn'), title = inp.value.trim(); if (!m || !title) return;
-  m.topics.push({id:newId(), title, details:'', status:'open'});
-  inp.value = ''; saveModules(); renderTopics();
-}
-function tpCycle(id) {
-  const t = cur()?.topics.find(t => t.id === id); if (!t) return;
-  t.status = t.status === 'open' ? 'unsure' : t.status === 'unsure' ? 'ok' : 'open';
-  saveModules(); renderTopics();
-}
-function tpToggle(id) { tpOpen.has(id) ? tpOpen.delete(id) : tpOpen.add(id); renderTopics(); if (tpOpen.has(id)) setTimeout(() => document.querySelector(`.tpta[data-id="${id}"]`)?.focus(), 30); }
-function tpDetails(id, v) { const t = cur()?.topics.find(t => t.id === id); if (!t) return; t.details = v; saveModules(); }
-function tpDel(id) {
-  const m = cur(); const t = m?.topics.find(t => t.id === id); if (!t) return;
-  if (t.details && !confirm(`Thema „${t.title}“ inkl. Inhalt löschen?`)) return;
-  m.topics = m.topics.filter(t => t.id !== id); tpOpen.delete(id); saveModules(); renderTopics();
-}
-function tpRename(id, el) {
-  const t = cur()?.topics.find(t => t.id === id); if (!t) return;
-  const inp = document.createElement('input'); inp.className = 'edit-in'; inp.value = t.title;
-  el.replaceWith(inp); inp.focus(); inp.select();
-  inp.onblur = () => { const v = inp.value.trim(); if (v) { t.title = v; saveModules(); } renderTopics(); };
-  inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.onblur = null; renderTopics(); } };
-}
-function tpDrop(to, el) {
-  el.classList.remove('dragover');
-  const m = cur(); if (!m || dragTpSrc === null || dragTpSrc === to) { dragTpSrc = null; return; }
-  const [t] = m.topics.splice(dragTpSrc, 1); m.topics.splice(to, 0, t); dragTpSrc = null; saveModules(); renderTopics();
-}
-function renderTopics() {
-  const m = cur(); if (!m) return;
-  const n = m.topics.length, ok = m.topics.filter(t => t.status === 'ok').length, un = m.topics.filter(t => t.status === 'unsure').length;
-  $('tpProg').textContent = n ? `${ok}/${n} sitzen${un ? ` · ${un} unsicher` : ''}` : '';
-  $('tpBarOk').style.width = n ? (ok / n * 100) + '%' : '0';
-  $('tpBarUn').style.width = n ? (un / n * 100) + '%' : '0';
-  let h = n ? '' : '<div class="noitem">Noch keine Themen – trag ein, was an der Endprüfung drankommt</div>';
-  m.topics.forEach((t, i) => {
-    const st = TPST[t.status] || TPST.open, open = tpOpen.has(t.id);
-    h += `<div class="tpitem" draggable="true" ondragstart="dragTpSrc=${i}" ondragenter="this.classList.add('dragover')" ondragleave="this.classList.remove('dragover')" ondragover="event.preventDefault()" ondrop="tpDrop(${i},this)">
-      <span class="nhandle">⠿</span>
-      <span class="tpst" style="background:${st.bg};border-color:${st.bd}" title="Status: ${st.lbl} – klicken zum Wechseln" onclick="tpCycle('${t.id}')"></span>
-      <span class="tptitle" onclick="tpToggle('${t.id}')" ondblclick="event.stopPropagation();tpRename('${t.id}',this)" title="Klicken: Inhalt · Doppelklick: umbenennen">${esc(t.title)}</span>
-      <span class="tpmore" onclick="tpToggle('${t.id}')">${open ? '▾' : (t.details ? '≡' : '▸')}</span>
-      <button class="tdel" onclick="tpDel('${t.id}')">×</button>
-    </div>`;
-    if (open) h += `<div class="tpdet"><textarea class="tpta" data-id="${t.id}" placeholder="Was gehört dazu? Unterthemen, Formeln, Kapitel, Übungen …" oninput="tpDetails('${t.id}',this.value)">${esc(t.details || '')}</textarea></div>`;
-  });
-  $('tpList').innerHTML = h;
+  renderMTodos(); renderMTime();
 }
 
 function modRename() {
@@ -1355,70 +1191,11 @@ function modCycleColor() {
 
 function modDelete() {
   const m = cur(); if (!m) return;
-  if (!confirm(`Modul „${m.name}“ mit allen Aufgaben, Notizen, Links und Terminen löschen?`)) return;
+  if (!confirm(`Modul „${m.name}“ mit allen Aufgaben und Notizen löschen?`)) return;
   modules = modules.filter(x => x.id !== m.id); todos = todos.filter(t => t.mod !== m.id);
   localStorage.setItem('dash_todos', JSON.stringify(todos)); saveModules(); renderTodos();
   location.hash = '#/';
 }
-
-// Links pro Modul
-function renderMLinks() {
-  const m = cur(); if (!m) return;
-  let h = m.links.length ? '' : '<div class="mempty">Noch keine Links (z.B. Moodle, Skript, Teams)</div>';
-  m.links.forEach((l, i) => {
-    h += `<a class="ql-a" href="${escA(l.url)}" target="_blank" rel="noopener"><span>${esc(l.label)}</span><button class="ql-x" onclick="event.preventDefault();mLinkDel(${i})">×</button></a>`;
-  });
-  if (mLinkAdding) {
-    h += `<div class="mform"><input id="mlLbl" class="ql-in" placeholder="Label"><input id="mlUrl" class="ql-in" placeholder="https://…" onkeydown="if(event.key==='Enter')mLinkAdd();if(event.key==='Escape'){mLinkAdding=false;renderMLinks();}"><button class="ql-ok" onclick="mLinkAdd()">OK</button><button class="ql-cancel" onclick="mLinkAdding=false;renderMLinks()">✕</button></div>`;
-  } else {
-    h += `<button class="ql-addbtn" onclick="mLinkAdding=true;renderMLinks();setTimeout(()=>{const el=$('mlLbl');if(el)el.focus();},30)">+ Link</button>`;
-  }
-  $('mLinks').innerHTML = h;
-}
-function mLinkAdd() {
-  const m = cur(); const label = ($('mlLbl').value||'').trim(), url = ($('mlUrl').value||'').trim();
-  if (!m || !label || !url) return;
-  m.links.push({label, url: /^https?:\/\//i.test(url) ? url : 'https://' + url});
-  mLinkAdding = false; saveModules(); renderMLinks();
-}
-function mLinkDel(i) { const m = cur(); if (!m) return; m.links.splice(i, 1); saveModules(); renderMLinks(); }
-
-// Prüfungen & Termine pro Modul
-function dayDiff(ds) { const d = new Date(ds + 'T00:00:00'), t = new Date(); t.setHours(0,0,0,0); return Math.round((d - t) / 86400000); }
-function dayLbl(n) { return n < 0 ? 'vorbei' : n === 0 ? 'heute' : n === 1 ? 'morgen' : `in ${n} Tagen`; }
-function renderMDates() {
-  const m = cur(); if (!m) return;
-  const sorted = [...m.dates].sort((a, b) => a.date.localeCompare(b.date));
-  const up = sorted.filter(d => dayDiff(d.date) >= 0), past = sorted.filter(d => dayDiff(d.date) < 0);
-  let h = sorted.length ? '' : '<div class="mempty">Keine Termine eingetragen</div>';
-  [...up, ...past].forEach(d => {
-    const n = dayDiff(d.date), ty = DTYPES[d.type] || DTYPES.event;
-    const dt = new Date(d.date + 'T00:00:00').toLocaleDateString('de-CH', {weekday:'short', day:'numeric', month:'short'});
-    h += `<div class="ditem${n<0?' past':''}">
-      <span class="m-dot" style="background:${ty.col}" title="${ty.lbl}"></span>
-      <span class="dtitle">${esc(d.title)}</span>
-      <span class="ddate">${dt}</span>
-      <span class="dcount" style="color:${n>=0&&n<=7?'var(--danger)':'var(--t3)'}">${dayLbl(n)}</span>
-      <button class="tdel" onclick="mDateDel('${d.id}')">×</button>
-    </div>`;
-  });
-  if (mDateAdding) {
-    h += `<div class="mform"><input id="mdTitle" class="ql-in" placeholder="z.B. Zwischenprüfung" style="flex-basis:100%" onkeydown="if(event.key==='Enter')mDateAdd();if(event.key==='Escape'){mDateAdding=false;renderMDates();}">
-      <input id="mdDate" type="date" class="ql-in" style="color-scheme:dark">
-      <select id="mdType" class="tpsel"><option value="exam">Prüfung</option><option value="deadline">Abgabe</option><option value="event">Termin</option></select>
-      <button class="ql-ok" onclick="mDateAdd()">OK</button><button class="ql-cancel" onclick="mDateAdding=false;renderMDates()">✕</button></div>`;
-  } else {
-    h += `<button class="ql-addbtn" style="margin-top:8px" onclick="mDateAdding=true;renderMDates();setTimeout(()=>{const el=$('mdTitle');if(el)el.focus();},30)">+ Termin</button>`;
-  }
-  $('mDates').innerHTML = h;
-}
-function mDateAdd() {
-  const m = cur(); const title = ($('mdTitle').value||'').trim(), date = $('mdDate').value;
-  if (!m || !title || !date) return;
-  m.dates.push({id:newId(), title, date, type:$('mdType').value});
-  mDateAdding = false; saveModules(); renderMDates();
-}
-function mDateDel(id) { const m = cur(); if (!m) return; m.dates = m.dates.filter(d => d.id !== id); saveModules(); renderMDates(); }
 
 // Aufgaben pro Modul: Ausschnitt der gemeinsamen Aufgabenliste (mod === Modul-ID)
 function mtAdd() {
