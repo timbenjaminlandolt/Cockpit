@@ -152,7 +152,25 @@ async function agentStop(id) {
   if (t.agent.host === agentHost) await agentKill(t);
   agentFinish(id, 'abgebrochen', 'Von dir gestoppt.');
 }
-function agentClear(id) { const t = todoById(id); if (t) { delete t.agent; agentOpenInfo.delete(String(id)); agentSave(); } }
+// × : Status entfernen und den Lauf-Ordner gleich in den Papierkorb (sonst räumt agentCleanup nach 7 Tagen auf).
+// Nur eigene, fertige Läufe, nur Ordner direkt unter ~/Cockpit-Agent, die das Cockpit angelegt hat.
+function agentClear(id) {
+  const t = todoById(id); if (!t) return;
+  const a = t.agent;
+  delete t.agent; agentOpenInfo.delete(String(id)); agentMd.delete(String(id)); agentSave();
+  if (a) agentTrashLauf(a);
+}
+async function agentTrashLauf(a) {
+  if (!agentOk || a.host !== agentHost || a.status === 'läuft' || !a.lauf) return;
+  const root = agentPath(AGENT_ROOT).toLowerCase() + '\\', p = String(a.lauf);
+  const rest = p.toLowerCase().startsWith(root) ? p.slice(root.length) : '';
+  if (!rest || /[\\/]|^\.\.?$/.test(rest)) return;
+  if (todos.some(x => x.agent && String(x.agent.lauf).toLowerCase() === p.toLowerCase())) return;
+  try {
+    if (!(await desktop.fs.exists(`${p}\\auftrag.md`)) || !(await desktop.fs.exists(`${p}\\run.ps1`))) return;
+    await desktop.shell.trashItem(p);
+  } catch {}
+}
 
 // Speichern und neu zeichnen, ohne eine laufende Texteingabe zu unterbrechen
 function agentSave() { localStorage.setItem('dash_todos', JSON.stringify(todos)); scheduleSave(); agentRender(); }
@@ -229,7 +247,7 @@ function agentLine(t) {
     const vt = agentVerbrauchText(a);
     if (vt) { const v = el('div', 'averb', vt); v.title = 'Läuft über dein Claude-Abo. Der USD-Betrag zeigt nur, was der Lauf über die API gekostet hätte.'; txt.appendChild(v); }
     if (mine && a.ordner) btns.appendChild(btn('Ordner', () => desktop.shell.openPath(a.ordner).catch(() => appAlert('Der Ordner existiert nicht mehr.')), a.ordner));
-    btns.appendChild(btn('×', () => agentClear(id), 'Agent-Status entfernen'));
+    btns.appendChild(btn('×', () => agentClear(id), 'Entfernen. Der Lauf-Ordner kommt in den Papierkorb.'));
     row.append(txt, btns);
     if (!open) return row;
     const wrap = el('div', 'abox'); wrap.appendChild(row);
