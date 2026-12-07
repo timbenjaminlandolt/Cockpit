@@ -89,11 +89,11 @@ gate = '''<div id="gate">
 
 page = (
     '<title>Cockpit</title>\n'
-    '<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>\n'
-    '<style>\n' + css + (HERE / 'app.css').read_text(encoding='utf-8') + '</style>\n'
+    '<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "notifications"]}</script>\n'
+    '<style>\n' + css + (HERE / 'app.css').read_text(encoding='utf-8') + (HERE / 'agent.css').read_text(encoding='utf-8') + '</style>\n'
     + body + gate +
     '<script>\n' + js + '</script>\n'
-    '<script>\n' + (HERE / 'app.js').read_text(encoding='utf-8') + '</script>\n'
+    '<script>\n' + (HERE / 'app.js').read_text(encoding='utf-8') + (HERE / 'agent.js').read_text(encoding='utf-8') + '</script>\n'
 )
 
 out = HERE / 'dist' / 'cockpit.html'
