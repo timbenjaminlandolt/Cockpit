@@ -26,6 +26,29 @@ const AGENT_ALLOW = ['WebSearch', 'WebFetch', 'Read', 'Edit', 'Write', 'Glob', '
 const AGENT_DENY = ['Bash', 'PowerShell', 'mcp__claude_ai_Gmail__send_message', 'mcp__claude_ai_Gmail__forward', 'mcp__claude_ai_Gmail__reply',
   'mcp__gmail__send'];
 const AGENT_ZIELE = {aufgabe: 'An der Aufgabe', ordner: 'In einen Ordner', gmail: 'Gmail-Entwurf an mich'};
+// Modell und Stärke (--model / --effort). Läuft über Tims Claude-Abo, nicht über API-Kosten.
+const AGENT_MODELLE = {opus: 'Opus 5.5', sonnet: 'Sonnet 5.5', haiku: 'Haiku 5.5', 'claude-fable-5-2': 'Fable 5.2'};
+const AGENT_STAERKE = {low: 'Tief', medium: 'Mittel', high: 'Hoch', xhigh: 'Sehr hoch', max: 'Max'};
+const AGENT_PREF_KEY = 'dash_agent_pref';
+function agentPref() {
+  let p = {}; try { p = JSON.parse(localStorage.getItem(AGENT_PREF_KEY)) || {}; } catch {}
+  return {model: AGENT_MODELLE[p.model] ? p.model : 'sonnet', effort: AGENT_STAERKE[p.effort] ? p.effort : 'medium'};
+}
+// Verbrauch eines Laufs aus dem result-Eintrag von claude -p (Tokens aller Modelle, inkl. Cache)
+function agentVerbrauch(res) {
+  if (!res) return null;
+  const mu = Object.values(res.modelUsage || {});
+  const tok = mu.length
+    ? mu.reduce((a, m) => a + (m.inputTokens || 0) + (m.outputTokens || 0) + (m.cacheReadInputTokens || 0) + (m.cacheCreationInputTokens || 0), 0)
+    : ['input_tokens', 'output_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens'].reduce((a, k) => a + (res.usage?.[k] || 0), 0);
+  return {tokens: tok, usd: Number(res.total_cost_usd) || 0, dauer: Number(res.duration_ms) || 0, schritte: Number(res.num_turns) || 0};
+}
+const fmtTok = n => n >= 1e6 ? (n / 1e6).toLocaleString('de-CH', {maximumFractionDigits: 1}) + ' Mio.' : n >= 1000 ? Math.round(n / 1000) + 'k' : String(n);
+function agentVerbrauchText(a) {
+  const v = a.verbrauch, teile = [AGENT_MODELLE[a.model] || '', AGENT_STAERKE[a.effort] || ''].filter(Boolean);
+  if (v) teile.push(fmtDur(Math.max(60000, v.dauer)), fmtTok(v.tokens) + ' Tokens', '≈ ' + v.usd.toFixed(2) + ' USD API-Gegenwert');
+  return teile.join(' · ');
+}
 
 let agentHome = '', agentHost = '', agentOk = false;
 const agentOpenInfo = new Set();   // Aufgaben, deren Details aufgeklappt sind
@@ -68,7 +91,7 @@ ${zielText}
 }
 
 // Skript, das den Lauf ausführt. Es läuft in einem eigenen, versteckten PowerShell-Prozess.
-function agentScript(lauf, ordner) {
+function agentScript(lauf, ordner, model, effort) {
   return `$ErrorActionPreference = 'Continue'
 foreach ($n in @(Get-ChildItem env: | Where-Object { $_.Name -match '^(CLAUDE|ANTHROPIC)' } | ForEach-Object Name)) { [Environment]::SetEnvironmentVariable($n, $null, 'Process') }
 $utf8 = New-Object System.Text.UTF8Encoding $false
@@ -80,25 +103,27 @@ function Done($code, $msg) { [IO.File]::WriteAllText((Join-Path $dir 'fertig.jso
 $claude = (Get-Command claude -ErrorAction SilentlyContinue).Source
 if (-not $claude) { Done 127 'Claude Code (claude) wurde auf diesem Computer nicht gefunden.'; exit }
 try { New-Item -ItemType Directory -Force -Path $work | Out-Null; Set-Location -LiteralPath $work } catch { Done 2 ('Arbeitsordner nicht nutzbar: ' + $work); exit }
-$a = @('-p', ('Lies die Datei auftrag.md im Ordner ' + $dir + ' und erledige den Auftrag darin.'), '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits', '--add-dir', $dir, '--allowedTools', ${psq(AGENT_ALLOW.join(' '))}, '--disallowedTools', ${psq(AGENT_DENY.join(' '))})
+$a = @('-p', ('Lies die Datei auftrag.md im Ordner ' + $dir + ' und erledige den Auftrag darin.'), '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits', '--model', ${psq(model)}, '--effort', ${psq(effort)}, '--add-dir', $dir, '--allowedTools', ${psq(AGENT_ALLOW.join(' '))}, '--disallowedTools', ${psq(AGENT_DENY.join(' '))})
 & $claude @a 2>&1 | ForEach-Object { [IO.File]::AppendAllText($log, "$_" + [char]10, $utf8) }
 Done $LASTEXITCODE ''
 `;
 }
 
 // Startet den Lauf losgelöst vom Cockpit-Fenster (Start-Process), damit er ein Schliessen übersteht.
-async function agentStart(id, auftrag, ziel, ordnerRoh) {
+async function agentStart(id, auftrag, ziel, ordnerRoh, model, effort) {
   const t = todoById(id); if (!t) return;
+  if (!AGENT_MODELLE[model]) model = 'sonnet';
+  if (!AGENT_STAERKE[effort]) effort = 'medium';
   const lauf = agentPath(`${AGENT_ROOT}/${agentSlug(t)}`);
   const ordner = agentPath(ordnerRoh.trim() || lauf);
-  t.agent = {status: 'läuft', start: Date.now(), ziel, ordner, lauf, auftrag, host: agentHost};
+  t.agent = {status: 'läuft', start: Date.now(), ziel, ordner, lauf, auftrag, model, effort, host: agentHost};
   agentSave();
   try {
     await desktop.fs.mkdir(lauf, {recursive: true});
     for (const f of ['fertig.json', 'pid.txt', 'log.jsonl', 'resultat.md'])
       if (await desktop.fs.exists(`${lauf}\\${f}`)) await desktop.fs.rm(`${lauf}\\${f}`);   // nur eigene Dateien des letzten Laufs
     await desktop.fs.writeFile(`${lauf}\\auftrag.md`, agentPrompt(t, auftrag, ziel, ordner, lauf), 'utf8');
-    await desktop.fs.writeFile(`${lauf}\\run.ps1`, '\ufeff' + agentScript(lauf, ordner), 'utf8');
+    await desktop.fs.writeFile(`${lauf}\\run.ps1`, '\ufeff' + agentScript(lauf, ordner, model, effort), 'utf8');
     await desktop.fs.writeFile(`${lauf}\\start.ps1`, '\ufeff' +
       "Start-Process powershell.exe -WindowStyle Hidden -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('\"' + (Join-Path $PSScriptRoot 'run.ps1') + '\"'))\n", 'utf8');
     const r = await desktop.childProcess.exec(`powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${lauf}\\start.ps1"`, {timeout: 30000});
@@ -108,9 +133,9 @@ async function agentStart(id, auftrag, ziel, ordnerRoh) {
   }
 }
 
-function agentFinish(id, status, info) {
+function agentFinish(id, status, info, verbrauch) {
   const t = todoById(id); if (!t || !t.agent) return;
-  t.agent = {...t.agent, status, ende: Date.now(), info: String(info || '').slice(0, AGENT_INFO_MAX)};
+  t.agent = {...t.agent, status, ende: Date.now(), info: String(info || '').slice(0, AGENT_INFO_MAX), ...(verbrauch ? {verbrauch} : {})};
   agentSave();
   const label = {fertig: 'fertig', fehler: 'Fehler', abgebrochen: 'abgebrochen'}[status];
   try { desktop.notification.show({body: `🤖 ${label}: ${t.text}`.slice(0, 300)}).catch(() => {}); } catch {}
@@ -164,10 +189,11 @@ async function agentPoll(startup) {
       if (fertig) {
         let f = {}; try { f = JSON.parse(fertig.replace(/^\ufeff/, '')); } catch {}
         const text = res?.result || f.msg || tail || '';
-        const login = /not logged in|\/login/i.test(text);
+        const login = /not logged in|\/login/i.test(text), v = agentVerbrauch(res);
         if (login) agentFinish(t.id, 'fehler', 'Claude Code ist auf diesem Computer nicht angemeldet. Öffne PowerShell, gib «claude auth login» ein und melde dich an.');
-        else if (res && !res.is_error && f.code === 0) agentFinish(t.id, 'fertig', text || (await read('resultat.md')) || 'Fertig, aber ohne Zusammenfassung.');
-        else agentFinish(t.id, 'fehler', text || `Claude Code hat mit Code ${f.code} aufgehört.`);
+        else if (/does not support this model|claude update|winget upgrade/i.test(text)) agentFinish(t.id, 'fehler', 'Claude Code ist zu alt für dieses Modell. Öffne PowerShell und gib «winget upgrade Anthropic.ClaudeCode» ein.', v);
+        else if (res && !res.is_error && f.code === 0) agentFinish(t.id, 'fertig', text || (await read('resultat.md')) || 'Fertig, aber ohne Zusammenfassung.', v);
+        else agentFinish(t.id, 'fehler', text || `Claude Code hat mit Code ${f.code} aufgehört.`, v);
       } else if (startup || Date.now() - t.agent.start > 60000) {
         // Kein Abschluss: läuft der Prozess noch? (nach Neustart des Computers z.B. nicht)
         const pid = (await read('pid.txt')).trim();
@@ -190,19 +216,113 @@ function agentLine(t) {
   txt.appendChild(head);
   if (a.status === 'läuft') {
     const n = agentSteps.get(String(id)) || 0;
-    txt.append(` seit ${hhmm(a.start)} · ${AGENT_ZIELE[a.ziel] || ''}${n ? ` · ${n} Schritt${n === 1 ? '' : 'e'}` : ''}${mine ? '' : ' · auf anderem Computer'}`);
+    const mod = [AGENT_MODELLE[a.model], AGENT_STAERKE[a.effort]].filter(Boolean).join(' · ');
+    txt.append(` seit ${hhmm(a.start)} · ${AGENT_ZIELE[a.ziel] || ''}${mod ? ' · ' + mod : ''}${n ? ` · ${n} Schritt${n === 1 ? '' : 'e'}` : ''}${mine ? '' : ' · auf anderem Computer'}`);
     if (mine) btns.appendChild(btn('Stoppen', () => agentStop(id)));
   } else {
-    const info = a.info || '', open = agentOpenInfo.has(String(id)), long = info.length > 160;
-    txt.append(' · ' + (open ? '' : long ? info.slice(0, 160).replace(/\s+\S*$/, '') + ' …' : info));
-    if (open) txt.appendChild(el('div', 'afull', info));
-    if (long) btns.appendChild(btn(open ? 'Weniger' : 'Details', () => { open ? agentOpenInfo.delete(String(id)) : agentOpenInfo.add(String(id)); agentSave(); }));
-    if (mine && a.lauf) btns.appendChild(btn('Resultat', () => desktop.fs.exists(`${a.lauf}\\resultat.md`).then(x => x ? desktop.shell.openPath(`${a.lauf}\\resultat.md`) : desktop.shell.openPath(a.ordner || a.lauf)).catch(() => {}), 'resultat.md öffnen'));
-    if (mine && a.ordner) btns.appendChild(btn('Ordner', () => desktop.shell.openPath(a.ordner).catch(() => {}), a.ordner));
+    // Zugeklappt: Zusammenfassung in einer Zeile. Aufgeklappt (▾): ganzes Resultat formatiert darunter.
+    const key = String(id), info = a.info || '', open = agentOpenInfo.has(key);
+    row.classList.add('aklick'); row.title = open ? 'Zuklappen' : 'Resultat anzeigen';
+    row.onclick = e => { if (e.target.closest('button,a,.amd')) return; agentToggle(t); };
+    head.textContent = (open ? '▾ ' : '▸ ') + head.textContent;
+    txt.append(' · ', el('span', 'asum', info.replace(/\s+/g, ' ')));
+    const vt = agentVerbrauchText(a);
+    if (vt) { const v = el('div', 'averb', vt); v.title = 'Läuft über dein Claude-Abo. Der USD-Betrag zeigt nur, was der Lauf über die API gekostet hätte.'; txt.appendChild(v); }
+    if (mine && a.ordner) btns.appendChild(btn('Ordner', () => desktop.shell.openPath(a.ordner).catch(() => appAlert('Der Ordner existiert nicht mehr.')), a.ordner));
     btns.appendChild(btn('×', () => agentClear(id), 'Agent-Status entfernen'));
+    row.append(txt, btns);
+    if (!open) return row;
+    const wrap = el('div', 'abox'); wrap.appendChild(row);
+    const panel = el('div', 'amd');
+    const md = agentMd.get(key);
+    if (md === undefined) panel.appendChild(el('div', 'averb', 'Wird geladen …'));
+    else if (md) panel.innerHTML = mdHtml(md);   // mdHtml escaped alles selbst
+    else { panel.appendChild(el('p', '', info)); panel.appendChild(el('div', 'averb', mine ? 'Die Datei resultat.md gibt es nicht mehr (nach 7 Tagen aufgeräumt oder verschoben).' : 'Das ausführliche Resultat liegt auf dem anderen Computer.')); }
+    wrap.appendChild(panel);
+    return wrap;
   }
   row.append(txt, btns);
   return row;
+}
+
+// Aufklappen: resultat.md einmal lesen und merken
+const agentMd = new Map();   // Aufgaben-ID → Inhalt von resultat.md ('' = nicht vorhanden)
+function agentToggle(t) {
+  const key = String(t.id);
+  if (agentOpenInfo.has(key)) { agentOpenInfo.delete(key); agentRender(); return; }
+  agentOpenInfo.add(key); agentMd.delete(key); agentRender();
+  const a = t.agent;
+  const lesen = a.host === agentHost && a.lauf ? desktop.fs.readFile(`${a.lauf}\\resultat.md`, 'utf8') : Promise.reject();
+  lesen.then(x => x.replace(/^﻿/, ''), () => '').then(x => { agentMd.set(key, x); agentRender(); });
+}
+
+// Kleines, sicheres Markdown → HTML (alles wird zuerst escaped; Links nur https://)
+function mdInline(s) {
+  const links = [];
+  const keep = (text, url) => { links.push(`<a href="${escA(url)}" target="_blank" rel="noopener">${text}</a>`); return `\u0000${links.length - 1}\u0000`; };
+  s = s.replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, (m, x, u) => keep(esc(x), u));
+  s = s.replace(/https:\/\/[^\s<>)\]]+[^\s<>)\].,;:!?'"]/g, u => keep(esc(u), u));
+  s = esc(s)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g, '$1<i>$2</i>');
+  return s.replace(/\u0000(\d+)\u0000/g, (m, i) => links[+i]);
+}
+function mdHtml(src) {
+  const lines = src.replace(/\r/g, '').split('\n'), out = [];
+  let list = null, para = [], code = null, table = null;
+  const flush = () => {
+    if (para.length) { out.push('<p>' + para.map(mdInline).join('<br>') + '</p>'); para = []; }
+    if (list) { out.push(`<${list.tag}>` + list.items.map(x => '<li>' + mdInline(x) + '</li>').join('') + `</${list.tag}>`); list = null; }
+    if (table) { out.push('<table>' + table.map((r, i) => '<tr>' + r.map(c => `<${i ? 'td' : 'th'}>${mdInline(c)}</${i ? 'td' : 'th'}>`).join('') + '</tr>').join('') + '</table>'); table = null; }
+  };
+  for (const l of lines) {
+    if (code) { if (/^```/.test(l)) { out.push('<pre>' + esc(code.join('\n')) + '</pre>'); code = null; } else code.push(l); continue; }
+    if (/^```/.test(l)) { flush(); code = []; continue; }
+    let m;
+    if (/^\s*\|.*\|\s*$/.test(l)) {
+      if (/^\s*\|[\s:|-]+\|\s*$/.test(l)) continue;   // Trennzeile der Tabelle
+      if (!table) flush();
+      table = table || []; table.push(l.trim().slice(1, -1).split('|').map(c => c.trim())); continue;
+    }
+    if (table) flush();
+    if (!l.trim()) { flush(); continue; }
+    if ((m = /^(#{1,6})\s+(.*)$/.exec(l))) { flush(); const n = Math.min(4, m[1].length + 1); out.push(`<h${n}>${mdInline(m[2])}</h${n}>`); continue; }
+    if (/^\s*(---+|\*\*\*+)\s*$/.test(l)) { flush(); out.push('<hr>'); continue; }
+    if ((m = /^\s*[-*+]\s+(.*)$/.exec(l)) || (m = /^\s*\d+[.)]\s+(.*)$/.exec(l))) {
+      const tag = /^\s*\d/.test(l) ? 'ol' : 'ul';
+      if (para.length || (list && list.tag !== tag)) flush();
+      list = list || {tag, items: []}; list.items.push(m[1]); continue;
+    }
+    if ((m = /^>\s?(.*)$/.exec(l))) { flush(); out.push('<blockquote>' + mdInline(m[1]) + '</blockquote>'); continue; }
+    if (list) flush();
+    para.push(l.trim());
+  }
+  if (code) out.push('<pre>' + esc(code.join('\n')) + '</pre>');
+  flush();
+  return out.join('');
+}
+
+// ── Aufräumen: Lauf-Ordner unter ~/Cockpit-Agent, die seit über 7 Tagen fertig sind, in den Papierkorb ──
+// Nur Ordner, die das Cockpit selbst angelegt hat (auftrag.md + run.ps1 vorhanden), nie laufende,
+// nie Ordner ausserhalb von ~/Cockpit-Agent (z.B. ein Projektordner als Arbeitsordner).
+const AGENT_KEEP_MS = 7 * 24 * 3600000;
+async function agentCleanup() {
+  const root = agentPath(AGENT_ROOT);
+  let dirs; try { dirs = await desktop.fs.readdir(root); } catch { return; }
+  const busy = new Set(todos.filter(t => t.agent && t.agent.status === 'läuft').map(t => String(t.agent.lauf).toLowerCase()));
+  for (const d of dirs) {
+    if (!d.isDirectory || d.isSymbolicLink) continue;
+    const p = `${root}\\${d.name}`;
+    if (busy.has(p.toLowerCase())) continue;
+    try {
+      if (!(await desktop.fs.exists(`${p}\\auftrag.md`)) || !(await desktop.fs.exists(`${p}\\run.ps1`))) continue;
+      let ende = 0;
+      try { ende = JSON.parse((await desktop.fs.readFile(`${p}\\fertig.json`, 'utf8')).replace(/^﻿/, '')).ende || 0; } catch {}
+      if (!ende) continue;   // ohne Abschluss: nicht anfassen
+      if (Date.now() - ende > AGENT_KEEP_MS) await desktop.shell.trashItem(p);
+    } catch {}
+  }
 }
 
 // 🤖-Knopf neben ▶ und Statuszeile unter der Aufgabe einfügen
@@ -240,6 +360,14 @@ function agentDialog(id) {
     l.append(r, document.createTextNode(label)); ziele.appendChild(l);
   });
   box.appendChild(ziele);
+  const pref = t.agent && AGENT_MODELLE[t.agent.model] ? {model: t.agent.model, effort: t.agent.effort} : agentPref();
+  const auswahl = (werte, v) => { const s = document.createElement('select'); s.className = 'tsel';
+    Object.entries(werte).forEach(([k, l]) => { const o = document.createElement('option'); o.value = k; o.textContent = l; o.selected = k === v; s.appendChild(o); }); return s; };
+  const selModel = auswahl(AGENT_MODELLE, pref.model), selEffort = auswahl(AGENT_STAERKE, pref.effort || 'medium');
+  const mrow = el('div', 'amrow');
+  const mcol = (lab, s) => { const c = el('div', 'amcol'); c.append(el('div', 'alab', lab), s); return c; };
+  mrow.append(mcol('Modell', selModel), mcol('Stärke', selEffort));
+  box.append(mrow, el('div', 'ahint', 'Läuft über dein Claude-Abo. Opus und hohe Stärke sind gründlicher, brauchen aber mehr von deinem Kontingent.'));
   const ord = document.createElement('input'); ord.className = 'stmin';
   ord.value = t.agent?.ordner && t.agent.ordner !== t.agent.lauf ? t.agent.ordner : `${AGENT_ROOT}/${agentSlug(t)}`;
   box.append(el('div', 'alab', 'Arbeitsordner'), ord,
@@ -249,7 +377,9 @@ function agentDialog(id) {
   const go = () => {
     const auftrag = ta.value.trim(); if (!auftrag) { ta.focus(); return; }
     const ziel = box.querySelector('input[name=aziel]:checked')?.value || 'aufgabe';
-    close(); agentStart(t.id, auftrag, ziel, ord.value);
+    const model = selModel.value, effort = selEffort.value;
+    try { localStorage.setItem(AGENT_PREF_KEY, JSON.stringify({model, effort})); } catch {}
+    close(); agentStart(t.id, auftrag, ziel, ord.value, model, effort);
   };
   const onKey = e => {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
@@ -280,5 +410,8 @@ run = async () => {
     }
   } catch {}
   await runApp();
-  if (agentOk) { renderTodos(); agentPoll(true); setInterval(() => agentPoll(false), 4000); }
+  if (agentOk) {
+    renderTodos(); agentPoll(true); setInterval(() => agentPoll(false), 4000);
+    setTimeout(agentCleanup, 30000); setInterval(agentCleanup, 6 * 3600000);
+  }
 };
