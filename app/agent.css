@@ -1,0 +1,51 @@
+
+  /* ── Agent (Claude Code) ── */
+  .tagent{background:none;border:none;color:var(--t3);cursor:pointer;font-size:12px;line-height:1;padding:4px 5px;border-radius:4px;opacity:0;transition:opacity 0.15s;filter:grayscale(1)}
+  .nitem:hover .tagent,.tagent:focus-visible,.tagent.on{opacity:1}
+  .tagent:hover,.tagent.on{filter:none}
+  .aline{display:flex;align-items:flex-start;gap:8px;padding:2px 0 9px 37px;border-bottom:1px solid var(--b);font-size:12px;color:var(--t2);line-height:1.5}
+  .aline .atxt{flex:1;min-width:0;overflow-wrap:anywhere}
+  .aline .atxt b{font-weight:500;color:var(--t1)}
+  .aline.run .atxt b{color:var(--accent)}
+  .aline.err .atxt b{color:var(--danger)}
+  .aline .afull{white-space:pre-wrap;margin-top:6px;color:var(--t1);background:var(--s1);border:1px solid var(--b);border-radius:6px;padding:8px 10px;max-height:260px;overflow:auto}
+  .aline .abtns{display:flex;gap:5px;flex-shrink:0}
+  .aline .bsm{font-size:11px;padding:2px 8px}
+  .alive{animation:pulse 2s ease-in-out infinite}
+  .adlg{width:460px}
+  .adlg h3{font-size:14px;font-weight:500;margin-bottom:4px}
+  .adlg .atask{font-size:12px;color:var(--t2);margin-bottom:12px;overflow-wrap:anywhere}
+  .adlg textarea{width:100%;min-height:110px;background:var(--s2);border:1px solid var(--b);border-radius:6px;padding:9px 11px;color:var(--t1);font-size:13px;font-family:var(--font);resize:vertical;line-height:1.5;margin-bottom:12px}
+  .adlg .alab{font-size:10px;color:var(--t3);letter-spacing:0.06em;text-transform:uppercase;margin-bottom:6px}
+  .adlg .aziel{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;font-size:13px}
+  .adlg .aziel label{display:flex;align-items:center;gap:8px;cursor:pointer}
+  .adlg .aziel input{accent-color:var(--accent)}
+  .adlg .amrow{display:flex;gap:10px;margin-bottom:12px}
+  .adlg .amcol{flex:1;display:flex;flex-direction:column}
+  .adlg .amcol .tsel{height:30px;font-size:12px}
+  .aline.aklick{cursor:pointer}
+  .aline.aklick:hover .atxt b{color:var(--accent)}
+  .aline .asum{color:var(--t2)}
+  .aline:not(.run) .atxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .aline .atxt .averb{white-space:normal}
+  .abox{border-bottom:1px solid var(--b)}
+  .abox .aline{border-bottom:none}
+  .amd{margin:0 0 12px 37px;padding:14px 18px;background:var(--s1);border:1px solid var(--b);border-radius:8px;font-size:13px;line-height:1.6;color:var(--t1);max-height:60vh;overflow:auto;cursor:auto;user-select:text}
+  .amd h2,.amd h3,.amd h4{font-weight:600;margin:14px 0 6px;line-height:1.3}
+  .amd h2{font-size:16px}.amd h3{font-size:14px}.amd h4{font-size:13px}
+  .amd > :first-child{margin-top:0}
+  .amd p{margin:0 0 8px}
+  .amd ul,.amd ol{margin:0 0 8px 20px}
+  .amd li{margin:2px 0}
+  .amd b{font-weight:600}
+  .amd a{color:var(--accent);text-decoration:none;overflow-wrap:anywhere}
+  .amd a:hover{text-decoration:underline}
+  .amd hr{border:none;border-top:1px solid var(--b);margin:12px 0}
+  .amd code{background:var(--s3);border-radius:3px;padding:0 4px;font-size:12px}
+  .amd pre{background:var(--s2);border-radius:6px;padding:8px 10px;overflow:auto;font-size:12px;margin:0 0 8px}
+  .amd blockquote{border-left:2px solid var(--bm);padding-left:10px;color:var(--t2);margin:0 0 8px}
+  .amd table{border-collapse:collapse;margin:0 0 10px;font-size:12px}
+  .amd th,.amd td{border:1px solid var(--b);padding:4px 8px;text-align:left;vertical-align:top}
+  .amd th{background:var(--s2);font-weight:600}
+  .aline .averb{font-size:11px;color:var(--t3);margin-top:2px}
+  .adlg .ahint{font-size:11px;color:var(--t3);margin:-6px 0 12px;line-height:1.5}
